@@ -1,0 +1,33 @@
+from fastapi import FastAPI, HTTPException
+from app.models import ScrapeRequest, PromotionItem
+from app.scraper.instagram import InstagramScraper
+from typing import List
+
+## This is necessary to define the FastAPI instance to handle incoming requests and route them to the appropriate scraper logic.
+app = FastAPI(
+    title="Smart Market Scraper Engine",
+    description="Python microservice for extracting grocery promotions using Playwright and OCR.",
+    version="1.0.0"
+)
+
+@app.get("/health")
+async def health_check():
+    """Service health check for monitoring."""
+    return {"status": "healthy", "timestamp": "now"}
+
+@app.post("/scrape", response_model=List[PromotionItem])
+async def trigger_scrape(request: ScrapeRequest):
+    """
+    Trigger the scraping process for a list of predefined markets.
+    """
+    if not request.market_ids:
+        raise HTTPException(status_code=400, detail="Market list cannot be empty")
+    
+    try:
+        # Initialize the scraper with requested markets
+        scraper = InstagramScraper(markets=request.market_ids)
+        results = await scraper.run()
+        return results
+    except Exception as e:
+        # Log the error and return a 500 status code
+        raise HTTPException(status_code=500, detail=f"Scraper Engine Error: {str(e)}")
