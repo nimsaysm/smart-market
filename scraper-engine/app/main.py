@@ -32,5 +32,6 @@ async def trigger_scrape(request: ScrapeRequest):
         results = await scraper.run()
         return results
     except Exception as e:
-        # Log the error and return a 500 status code
+        if "SESSION_EXPIRED" in str(e):
+            raise HTTPException(status_code=401, detail="Instagram Session Expired. Please re-authenticate.")
         raise HTTPException(status_code=500, detail=f"Scraper Engine Error: {str(e)}")
