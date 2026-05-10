@@ -8,6 +8,7 @@ from app.services.session_manager import SessionManager
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
 STORY_CIRCLE = "header canvas"
 
 class InstagramScraper(BaseScraper):
@@ -64,3 +65,23 @@ class InstagramScraper(BaseScraper):
         story_active = await page.query_selector()
         if story_active:
             pass
+        
+    async def _process_stories(self, page, market, results):
+        # Click profile pic to open stories
+        await page.click(STORY_CIRCLE)
+        await page.wait_for_timeout(2000)
+
+        while True:
+            if "instagram.com/stories/" not in page.url:
+                break
+
+            # Capture current story element and analyze it
+            story_element = await page.query_selector("section")
+            if story_element:
+                screenshot = await story_element.screenshot()
+                items = await self.ai.extract_data(screenshot)
+                results.extend(items)
+
+            # Click right side to next story
+            await page.mouse.click(350, 400) 
+            await page.wait_for_timeout(1000)

@@ -4,6 +4,9 @@ import os
 import json
 from PIL import Image
 import io
+from dotenv import load_dotenv
+
+load_dotenv()
 
 class AIService:
     def __init__(self):
@@ -15,8 +18,8 @@ class AIService:
         image = Image.open(io.BytesIO(image_bytes))
         
         generation_config = GenerationConfig(
-        response_mime_type="application/json",
-        temperature=0.1 ## Small temperature = less creative and more precision
+            response_mime_type="application/json",
+            temperature=0.1 ## Small temperature = less creative and more precision
         )
         
         prompt = """
