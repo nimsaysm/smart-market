@@ -1,8 +1,12 @@
+import logging
 from fastapi import FastAPI, HTTPException
 from app.models import ScrapeRequest, PromotionItem
 from app.scraper.instagram import InstagramScraper
 from typing import List
 from app.services.ai_service import AIService
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 ai_engine = AIService() # Initialize the AI service to be used for analyzing scraped images and extracting promotion details.
 
@@ -23,15 +27,15 @@ async def trigger_scrape(request: ScrapeRequest):
     """
     Trigger the scraping process for a list of predefined markets.
     """
-    if not request.market_ids:
+    if not request.markets:
         raise HTTPException(status_code=400, detail="Market list cannot be empty")
-    
+
     try:
-        # Initialize the scraper with requested markets
-        scraper = InstagramScraper(markets=request.market_ids, ai_service=ai_engine)
+        scraper = InstagramScraper(markets=request.markets, ai_service=ai_engine)
         results = await scraper.run()
         return results
     except Exception as e:
+        logger.error("Scraper failed", exc_info=True)
         if "SESSION_EXPIRED" in str(e):
             raise HTTPException(status_code=401, detail="Instagram Session Expired. Please re-authenticate.")
-        raise HTTPException(status_code=500, detail=f"Scraper Engine Error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Scraper Engine Error: {e!r}")

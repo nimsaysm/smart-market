@@ -1,8 +1,8 @@
 import logging
-import os
+
 from playwright.async_api import async_playwright
 from app.scraper.base import BaseScraper
-from app.models import PromotionItem
+from app.models import MarketTarget, PromotionItem
 from app.services.ai_service import AIService
 from app.services.session_manager import SessionManager
 
@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 STORY_CIRCLE = "header canvas"
 
 class InstagramScraper(BaseScraper):
-    def __init__(self, markets: list, ai_service: AIService):
+    def __init__(self, markets: list[MarketTarget], ai_service: AIService):
         self.markets = markets
         self.ai = ai_service
         self.session_manager = SessionManager()
@@ -27,47 +27,49 @@ class InstagramScraper(BaseScraper):
             context = await browser.new_context(
                 storage_state=self.session_manager.session_path,
                 user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X)"
-            )        
-            
+            )
+
             if not await self.session_manager.is_session_valid(context):
                 await browser.close()
-                raise Exception("SESSION_EXPIRED: Instagram session is no longer valid.")    
+                raise Exception("SESSION_EXPIRED: Instagram session is no longer valid.")
 
-            page = await context.new_page() ## This is necessary to create a new page context for scraping.
-            
-            for market in self.markets:
-                logger.info(f"Starting scraping process for: {market}")
-                try:
-                    # Logic for navigating asynchronously and extracting data goes here
-                    # Example: await page.goto(f"https://www.instagram.com/{market}/")
-                    first_post = await page.wait_for_selector("article img")
+            page = await context.new_page()
 
-                    if first_post:
-                        image_bytes = await first_post.screenshot()
-                        extracted_json = await self.ai.analyze_flyer(image_bytes)
-                        for item in extracted_json:
-                            results.append(PromotionItem(
-                                market_name=market,
-                                product_name=item['product_name'],
-                                price=item['price']
-                            ))
-                except Exception as e:
-                    logger.error(f"Failed to scrape {market}: {str(e)}")
-            
+            for target in self.markets:
+                for username in target.instagram_users:
+                    logger.info(f"Scraping @{username} for market '{target.market_id}'")
+                    try:
+                        await self._scrape_market_content(page, target.market_id, username, results)
+                    except Exception as e:
+                        logger.error(f"Failed to scrape @{username} ({target.market_id}): {e!r}")
+
             await browser.close()
         return results
-    
-    async def _scrape_market_content(self, page, market, results):
-        """Decides to read Stories or Posts based on the presence of Story indicators and extracts content accordingly."""
-        await page.goto(f"https://www.instagram.com/{market}/", wait_until="networkidle")
-        
-        # Example: If there is an active Story circle
-        story_active = await page.query_selector()
+
+    async def _scrape_market_content(self, page, market_id: str, username: str, results):
+        """Navigates to the Instagram profile and scrapes Stories if active, otherwise the first Post."""
+        await page.goto(f"https://www.instagram.com/{username}/", wait_until="networkidle")
+
+        story_active = await page.query_selector(STORY_CIRCLE)
         if story_active:
-            pass
-        
-    async def _process_stories(self, page, market, results):
-        # Click profile pic to open stories
+            await self._process_stories(page, market_id, results)
+        else:
+            await self._process_posts(page, market_id, results)
+
+    async def _process_posts(self, page, market_id: str, results):
+        first_post = await page.wait_for_selector("article img", timeout=15000)
+        if not first_post:
+            return
+        image_bytes = await first_post.screenshot()
+        extracted_json = await self.ai.analyze_flyer(image_bytes)
+        for item in extracted_json:
+            results.append(PromotionItem(
+                market_name=market_id,
+                product_name=item['product_name'],
+                price=item['price']
+            ))
+
+    async def _process_stories(self, page, market_id: str, results):
         await page.click(STORY_CIRCLE)
         await page.wait_for_timeout(2000)
 
@@ -75,13 +77,16 @@ class InstagramScraper(BaseScraper):
             if "instagram.com/stories/" not in page.url:
                 break
 
-            # Capture current story element and analyze it
             story_element = await page.query_selector("section")
             if story_element:
                 screenshot = await story_element.screenshot()
-                items = await self.ai.extract_data(screenshot)
-                results.extend(items)
+                extracted_json = await self.ai.analyze_flyer(screenshot)
+                for item in extracted_json:
+                    results.append(PromotionItem(
+                        market_name=market_id,
+                        product_name=item['product_name'],
+                        price=item['price']
+                    ))
 
-            # Click right side to next story
-            await page.mouse.click(350, 400) 
+            await page.mouse.click(350, 400)
             await page.wait_for_timeout(1000)
