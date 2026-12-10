@@ -25,6 +25,9 @@ We use a modern, high-performance stack to ensure the service is scalable and ea
 - **Pydantic:** Used for data validation. It ensures that the data coming in (requests) and going out (responses) strictly follows our defined types, preventing runtime errors.
 - **Pydantic-Settings:** Manages configuration via environment variables.
 - **python-logging-loki:** (Optional/Advanced) Used to send logs to a centralized monitoring system (like Grafana/Loki).
+- **Google Generative AI (`google-generativeai`):** Gemini client used to read promotion images.
+- **Pillow (`Pillow`):** Converts screenshots into images the AI model can consume.
+- **python-dotenv (`python-dotenv`):** Loads `GEMINI_API_KEY` from `.env`.
 
 # ⚙️ Setup
 
@@ -45,7 +48,20 @@ source .venv/bin/activate
 
 ## 2. Install Libraries
 
-Install the project dependencies and the necessary browser binaries for Playwright:
+```bash
+pip install -r requirements.txt
+playwright install chromium
+```
+
+## 3. Authenticate with Instagram (required)
+
+The scraper needs an authenticated session. Run once, log in manually, then press ENTER:
+
+```bash
+python -m app.helpers.auth_helper
+```
+
+This creates `instagram_session.json`. Without it, `POST /scrape` returns **401 SESSION_EXPIRED**.
 
 # ❓ How to Run
 
@@ -67,9 +83,11 @@ To trigger a scrape via curl:
 ```bash
 curl -X POST "http://localhost:8000/scrape" \
      -H "Content-Type: application/json" \
-     -d '{"market_ids": ["atacadao", "assai"]}'
+     -d '{"markets":[{"market_id":"atacadao","instagram_users":["atacadao","atacadaobrasil"]},{"market_id":"assai","instagram_users":["assai_atacadista"]}]}'
 ```
 
 # ✏️ Important Notes
 
 - Instagram is sensitive to scraping. In the future, we should implement proxy rotation and randomized "human-like" delays in instagram.py.
+- A valid `instagram_session.json` is required; regenerate it with `python -m app.helpers.auth_helper` when it expires.
+- Selectors are fragile and can be overridden via `IG_STORY_SELECTOR`, `IG_POST_SELECTOR`, and `IG_STORY_SECTION_SELECTOR`.
