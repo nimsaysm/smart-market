@@ -2,11 +2,17 @@ import google.generativeai as genai
 from google.generativeai.types import GenerationConfig
 import os
 import json
-from PIL import Image
+import logging
 import io
+from PIL import Image
+from pydantic import ValidationError
 from dotenv import load_dotenv
 
+from app.models import AIExtractionItem
+
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 class AIService:
     def __init__(self):
@@ -14,7 +20,7 @@ class AIService:
         genai.configure(api_key=api_key)
         self.model = genai.GenerativeModel('gemini-1.5-flash')
 
-    async def analyze_flyer(self, image_bytes: bytes):
+    async def analyze_flyer(self, image_bytes: bytes) -> list[AIExtractionItem]:
         image = Image.open(io.BytesIO(image_bytes))
         
         generation_config = GenerationConfig(
@@ -49,4 +55,19 @@ class AIService:
         
         # Clean JSON to ensure it's properly formatted before parsing
         clean_json = response.text.replace('```json', '').replace('```', '').strip()
-        return json.loads(clean_json)
+        try:
+            data = json.loads(clean_json)
+        except json.JSONDecodeError:
+            logger.error("Gemini returned invalid JSON: %s", clean_json)
+            return []
+
+        if isinstance(data, dict):
+            data = [data]
+
+        items: list[AIExtractionItem] = []
+        for entry in data:
+            try:
+                items.append(AIExtractionItem(**entry))
+            except ValidationError:
+                logger.warning("Skipping invalid AI item: %s", entry)
+        return items

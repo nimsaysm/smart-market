@@ -60,11 +60,11 @@ class InstagramScraper(BaseScraper):
 
         story_active = await page.query_selector(STORY_CIRCLE)
         if story_active:
-            await self._process_stories(page, market_id, results)
+            await self._process_stories(page, market_id, username, results)
         else:
-            await self._process_posts(page, market_id, results)
+            await self._process_posts(page, market_id, username, results)
 
-    async def _process_posts(self, page, market_id: str, results):
+    async def _process_posts(self, page, market_id: str, username: str, results):
         first_post = await page.wait_for_selector(POST_IMAGE, timeout=POST_TIMEOUT_MS)
         if not first_post:
             return
@@ -73,11 +73,16 @@ class InstagramScraper(BaseScraper):
         for item in extracted_json:
             results.append(PromotionItem(
                 market_name=market_id,
-                product_name=item['product_name'],
-                price=item['price']
+                product_name=item.product_name,
+                price=item.price,
+                unit=item.unit,
+                promotion_type=item.promotion_type,
+                notes=item.notes,
+                source_username=username,
+                source_url=page.url
             ))
 
-    async def _process_stories(self, page, market_id: str, results):
+    async def _process_stories(self, page, market_id: str, username: str, results):
         await page.click(STORY_CIRCLE)
         await page.wait_for_timeout(STORY_WAIT_MS)
 
@@ -92,8 +97,13 @@ class InstagramScraper(BaseScraper):
                 for item in extracted_json:
                     results.append(PromotionItem(
                         market_name=market_id,
-                        product_name=item['product_name'],
-                        price=item['price']
+                        product_name=item.product_name,
+                        price=item.price,
+                        unit=item.unit,
+                        promotion_type=item.promotion_type,
+                        notes=item.notes,
+                        source_username=username,
+                        source_url=page.url
                     ))
 
             await page.mouse.click(*STORY_NEXT_CLICK)

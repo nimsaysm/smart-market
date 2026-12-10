@@ -85,10 +85,21 @@ Response: a JSON array of promotions.
     "market_name": "atacadao",
     "product_name": "Arroz 5kg",
     "price": 25.9,
+    "unit": "un",
+    "promotion_type": "Clube de Desconto",
+    "notes": "Preço válido com o app",
     "image_url": null,
+    "source_username": "atacadao",
+    "source_url": "https://www.instagram.com/stories/atacadao/",
     "extracted_at": "2026-05-19T10:30:00"
   }
 ]
+```
+
+Errors are standardized as `ErrorResponse`:
+
+```json
+{ "error": "Instagram Session Expired. Please re-authenticate.", "detail": null }
 ```
 
 ## 🧩 Fragile selectors
