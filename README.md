@@ -4,21 +4,19 @@ A full-stack ecosystem to save money on groceries and eliminate food waste.
 
 ## 🏗️ Architecture
 
-This is a **monorepo** containing three main components:
-
-- **`/scraper-engine` (Python/FastAPI):** AI-driven engine that scrapes Instagram/Web for deals using Gemini 1.5 Flash.
-- **`/server-ktor` (Kotlin):** The brain of the project, managing users, lists, and the FIFO engine.
-- **`/compose-app` (KMP):** Unified UI for Android, iOS, and Web.
+- **`/scraper-engine` (Python):** FastAPI microservice that scrapes Instagram Posts/Stories and uses Gemini 1.5 Flash to extract price data.
+- **`/server-ktor` (Kotlin):** Central backend managing the business logic, FIFO inventory, and user data.
+- **`/compose-app` (KMP):** Multiplatform frontend (Android, iOS, Web) built with Compose.
 
 ## 🛠️ Tech Stack
 
-- **AI:** Google Gemini (Vision Language Model).
-- **Frontend:** Compose Multiplatform.
-- **Backend:** Ktor & Python.
-- **Infrastructure:** Oracle Cloud (Always Free) & Docker.
+- **AI:** Google Gemini 1.5 Flash (Vision).
+- **Automation:** Playwright (Headless Browser).
+- **Backend:** Python 3.11+, FastAPI, Kotlin, Ktor.
+- **Database:** PostgreSQL (Supabase).
+- **Infra:** Docker & Oracle Cloud.
 
-## 🚦 Quick Start
+## 🚦 Getting Started
 
-1. **Scraper:** Navigate to `/scraper-engine`, setup `.env` and run with Uvicorn.
-2. **App:** Open the root in IntelliJ IDEA and run the `androidApp` or `desktopApp` task.
-3. **Infrastructure:** Run `docker-compose up` to spin up local DBs and services.
+1. Clone the repo: `git clone <your-repo-url>`
+2. Follow individual setup guides in each subdirectory.
