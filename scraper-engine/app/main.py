@@ -1,6 +1,8 @@
 import logging
-from fastapi import FastAPI, HTTPException
-from app.models import ScrapeRequest, PromotionItem
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from app.models import ScrapeRequest, PromotionItem, HealthResponse, ErrorResponse
 from app.scraper.instagram import InstagramScraper
 from typing import List
 from app.services.ai_service import AIService
@@ -17,21 +19,45 @@ app = FastAPI(
     version="1.0.0"
 )
 
-@app.get("/health")
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """Return every HTTPException using the standard ErrorResponse shape."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=ErrorResponse(error=str(exc.detail)).model_dump()
+    )
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Return request validation failures using the standard ErrorResponse shape."""
+    return JSONResponse(
+        status_code=422,
+        content=ErrorResponse(error="Validation error", detail=str(exc)).model_dump()
+    )
+
+@app.get("/health", response_model=HealthResponse)
 async def health_check():
     """Service health check for monitoring."""
-    return {"status": "healthy", "timestamp": "now"}
+    return HealthResponse(status="healthy")
 
-@app.post("/scrape", response_model=List[PromotionItem])
-async def trigger_scrape(request: ScrapeRequest):
+@app.post(
+    "/scrape",
+    response_model=List[PromotionItem],
+    responses={
+        400: {"model": ErrorResponse},
+        401: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+    },
+)
+async def trigger_scrape(payload: ScrapeRequest):
     """
     Trigger the scraping process for a list of predefined markets.
     """
-    if not request.markets:
+    if not payload.markets:
         raise HTTPException(status_code=400, detail="Market list cannot be empty")
 
     try:
-        scraper = InstagramScraper(markets=request.markets, ai_service=ai_engine)
+        scraper = InstagramScraper(markets=payload.markets, ai_service=ai_engine)
         results = await scraper.run()
         return results
     except Exception as e:
